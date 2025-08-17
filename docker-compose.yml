@@ -1,0 +1,59 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: odoo
+      POSTGRES_USER: odoo
+      POSTGRES_PASSWORD: odoo
+    volumes:
+      - odoo-pgdata:/var/lib/postgresql/data
+
+    ports:
+       - "5432:5432"
+    shm_size: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U odoo -d odoo"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  odoo-init:
+    build: .
+    user: odoo
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./odoo-source:/home/odoo/odoo-source:rw
+      - ./custom-addons:/home/odoo/extra-addons:rw
+      - ./odoo.conf:/home/odoo/odoo.conf:ro
+    command: >
+      /home/odoo/odoo-source/odoo-bin
+        -c /home/odoo/odoo.conf
+        -d odoo
+        -i base
+        --without-demo=all
+        --stop-after-init
+
+  odoo:
+    build: .
+    user: odoo
+    depends_on:
+      odoo-init:
+        condition: service_completed_successfully
+    ports:
+      - "8069:8069"
+
+    volumes:
+      - ./odoo-source:/home/odoo/odoo-source:rw
+      - ./custom-addons:/home/odoo/extra-addons:rw
+      - ./odoo.conf:/home/odoo/odoo.conf:ro
+    command: >
+      /home/odoo/odoo-source/odoo-bin
+        -c /home/odoo/odoo.conf
+        --http-port=8069
+       
+        --dev=reload
+
+volumes:
+  odoo-pgdata:
